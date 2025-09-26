@@ -1,34 +1,43 @@
 #include "func.h"
 #include<string>
 #include<cstdlib>
-#include <readline/readline.h>
-
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+#include <algorithm>
+#include <cctype>
 Abonent create(const char *name, const char *number, time_t t) {
     Abonent a;
-    a.name = strdup(name);
-    a.number = strdup(number);
+    a.name = new char[strlen(name)+1]{};
+    strcpy(a.name, name);
+    a.number = new char[strlen(number)+1] {};
+    strcpy(a.number, number);
     a.lastcall = t;
     return a;
 }
 Abonent create(const char *name, size_t n1, const char *number, size_t n2, time_t t) {
     Abonent a;
-    char *nam = new char[n1] {};
+    char *nam = new char[n1+1] {};
     for (int i = 0; i<n1; i++) {
         nam[i] = name[i];
     }
+    nam[n1] = '\0';
     char *num = new char[n2] {};
     for (int i = 0; i<n2; i++) {
         num[i] = number[i];
     }
-    a.name = strdup(nam);
-    a.number = strdup(num);
+    num[n2] = '\0';
+    a.name = new char[strlen(name)+1]{};
+    strcpy(a.name, nam);
+    a.number = new char[strlen(number)+1] {};
+    strcpy(a.number, num);
     a.lastcall = t;
+    delete [] num;
+    delete [] nam;
     return a;
 }
-Abonent create(std::string &name, std::string &number, time_t t){
-    char *s1 = name.c_str();
-    char *s2 = number.c_str();
-    Abonent a = create(s1, s2, t);
+Abonent create(const std::string &name, const std::string &number, time_t t){
+    Abonent a = create(name.c_str(), number.c_str(), t);
     return a;
 }
 static int time_len(time_t t) {
@@ -40,7 +49,7 @@ static int time_len(time_t t) {
     return k;
 }
 static char *str_gen(time_t t) {
-    char *s = (char*)calloc(time_len(t) + 1, sizeof(char));
+    char *s = new char[time_len(t) + 1];
     int i = time_len(t)-1;
     while (t) {
         s[i] = (char)('0' +  (t%10));
@@ -49,9 +58,9 @@ static char *str_gen(time_t t) {
     }
     return s;
 }
-char *func(Abonent a) {
+char *func_c(const Abonent &a) {
     size_t con = strlen("record[name]=&record[number]=&record[lastcall]=") + time_len(a.lastcall);
-    char *s = (char *)calloc(strlen(a.name)+strlen(a.number)+con+1, sizeof(char));
+    char *s = new char[strlen(a.name)+strlen(a.number)+con+1];
     size_t i = 0;
     strcpy(s, "record[name]=");
     i+=strlen("record[name]=");
@@ -65,29 +74,39 @@ char *func(Abonent a) {
     i+=strlen("&record[lastcall]=");
     char *t = str_gen(a.lastcall);
     strcpy(&(s[i]), t);
-    free(t);
+    delete [] t;
     return s;
 }
-int is_number(char **a) {
-    int fl = 0;
+std::string func_cpp(const Abonent &a) {
+    std::string s;
+    s +="record[name]=&";
+    s+= a.name;
+    s+= "record[number]=&";
+    s+= a.number;
+    s+= "record[lastcall]=";
+    char *temp = str_gen(a.lastcall);
+    s+= temp;
+    delete [] temp;
+    return s;
+}
+int is_nummer(std::string &a){
+    bool check = false;
     do {
-        if (fl==1) {
+        if (check == true) {
             printf("Введено некорректное значение номера.\n");
-            fl =0;
+            check = false;
         }
-        *a = readline("Введите номер: ");
-        if (*a==nullptr) {
-            return 1;
-        }
-        if (isdigit((*a)[0])==0&&(*a)[0]!='+'||strlen(*a)>16) {
-            fl = 1;
-        }
-        for (int i = 1; i<strlen(*a); i++) {
-            if (isdigit((*a)[i])==0) {
-                fl = 1;
-                break;
+        std::cout << "Введите номер телефона: ";
+        if (!(std::cin >> a)) {
+            if (std::cin.eof()) {
+                std::cout << "EOF.\n";
+            } else {
+                std::cout << "Input error.\n";
             }
         }
-    }while (fl!=0);
+        if (a.size()>1&&(a[0]=='+'||isdigit(a[0]))&&(std::all_of(a.begin()+1, a.end(), [](unsigned char c){ return std::isdigit(c); }))){
+            check = true;
+        }
+    }while (check==true);
     return 0;
 }

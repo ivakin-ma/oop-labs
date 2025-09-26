@@ -7,9 +7,10 @@ typedef struct Abonent {
     char *number;
     time_t lastcall;
 } Abonent;
-char *func(Abonent);
+char *func_c(const Abonent &);
+std::string func_cpp(const Abonent &);
 Abonent create(const char *, const char *, time_t);
 Abonent create(const char *, size_t, const char *, size_t, time_t);
-Abonent create(std::string &, std::string &, time_t);
-int is_nummer(std);
+Abonent create(const std::string &, const std::string &, time_t);
+int is_nummer(std::string &);
 #endif
