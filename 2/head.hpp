@@ -11,6 +11,8 @@ public:
     explicit Word(const char *str);
     Word(const char *array, std::size_t size);
     std::strong_ordering operator<=>(const Word& other) const;
+    friend std::istream & operator>>(std::istream &is, Word &word);
+    friend std::ostream & operator<<(std::ostream &is, const Word &word);
     bool startsWith(const char* prefix) const;
     void toLower();
     [[nodiscard]]std::string getData() const;
