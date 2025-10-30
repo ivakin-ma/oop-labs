@@ -7,8 +7,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(SOURCES
     main.cpp
-    func.cpp
+        simple_class.cpp
         head.hpp
+        complex_class.cpp
 )
 
 add_executable(${PROJECT_NAME} ${SOURCES})
