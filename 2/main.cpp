@@ -1,18 +1,6 @@
+#include "head.hpp"
 #include <iostream>
-
 int main() {
-    int point;
-    while (true) {
-        std::cout << "================Menu================\n"
-        "1. Добавить экземпляр класса.\n"
-        "2. Удалить экземпляр класса.\n"
-        "3. Проверить начинается ли слово с заданной подстроки.\n"
-        "4. Привести слово к нижнему регистру.\n"
-        "5. " << std::endl;
-        std::cin >> point;
-        switch (point) {
-            //case 0:
-
-        }
-    }
+    Word a("ASD");
+    a.toLower();
 }

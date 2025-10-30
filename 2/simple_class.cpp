@@ -19,62 +19,40 @@ Word::Word() noexcept {
     data = nullptr;
     length = 0;
 }
-std::istream& operator>>(std::istream& s, Word& word) {
-    std::string temp;
-    if (s >> temp) {
-        try {
-            word.setData(temp);
-        } catch (const std::invalid_argument& e) {
-            s.setstate(std::ios::failbit);
-        }
-    }
-    return s;
-}
-std::ostream& operator<<(std::ostream& s, const Word& word) {
-    if (!word.data) {
-        s.setstate(std::ios::failbit);
-        return s;
-    }
-    s << word.data;
-    return s;
-}
 Word::Word(const char *str) {
     if (!str) throw std::invalid_argument("Word(const char*): null pointer.\n");
     length = std::strlen(str);
-    try {
-        data = new char[length+1]{};
-    }
-    catch (const std::bad_alloc& e) {
-        std::cerr << "Ошибка выделения памяти: " << e.what() << std::endl;
-        throw;
-    }
+    data = new char[length+1];
     strcpy(data, str);
 }
 Word::Word(const char *array, std::size_t size) {
     length = size;
-    try {
-        data = new char[length+1]{};
-    }
-    catch (const std::bad_alloc& e) {
-        std::cerr << "Ошибка выделения памяти: " << e.what() << std::endl;
-        throw;
-    }
+    data = new char[length+1]{};
     strcpy(data, array);
+}
+Word::Word(const Word &word) : length(word.length), data(nullptr){
+    if (word.data) {
+        data = new char[length+1];
+        std::strcpy(data, word.data);
+    }
+}
+Word::~Word() {
+    delete[] data;
 }
 bool Word::startsWith(const char* prefix) const {
     if (!prefix||!data) throw std::invalid_argument("Data (char *) || prefix: null pointer.\n");
     return std::string_view(data).find(prefix);
 }
-void Word::toLower(){
+void Word::toLower() const{
     if (!data) throw std::invalid_argument("Data (char *) || prefix: null pointer.\n");
-    std::transform(data, data+std::strlen(data), data, [](unsigned char c){return std::tolower(c);});
+    std::transform(data, data+std::strlen(data), data, [](unsigned char c){return std::tolower(c);});   // c = data[]
 }
 std::string Word::getData() const {
     if (!data) throw std::invalid_argument("Data (char *) || prefix: null pointer.\n");
     return data;
 }
 void Word::setData(const std::string &str) {
-    if (str.find(' ') != std::string::npos) {
+    if (str.find(' ')==1) {
         throw std::invalid_argument("Introduced string is not a word.");
     }
     try {
@@ -86,7 +64,18 @@ void Word::setData(const std::string &str) {
     }
     std::strcpy(data, str.c_str());
 }
-void Word::printData() const {
-    if (!data) throw std::invalid_argument("Data (char *) || prefix: null pointer.\n");
-    std::cout << data << "\n" << std::endl;
+std::ostream& operator<<(std::ostream& out, const Word &word) {
+    out << word.data << std::endl;
+    return out;
+}
+std::istream& operator>>(std::istream& in, Word &word) {
+    std::string temp;
+    char *tmp;
+    if (in >> temp) {
+        tmp = new char [temp.size()+1];
+        std::strcpy(tmp, temp.c_str());
+        delete [] word.data;
+        word.data = tmp;
+    }
+    return in;
 }

@@ -10,26 +10,30 @@ public:
     Word() noexcept;
     explicit Word(const char *str);
     Word(const char *array, std::size_t size);
+    Word(const Word &word);
+    Word(Word &&word);
+    ~Word();
+    Word& operator = (const Word &word);
+    Word& operator = (Word &&word);
     std::strong_ordering operator<=>(const Word& other) const;
-    friend std::istream & operator>>(std::istream &is, Word &word);
-    friend std::ostream & operator<<(std::ostream &is, const Word &word);
+    friend std::ostream& operator<<(std::ostream& out, const Word &word);
+    friend std::istream& operator>>(std::istream& in, Word &word);
     bool startsWith(const char* prefix) const;
-    void toLower();
+    void toLower() const;
     [[nodiscard]]std::string getData() const;
     void setData(const std::string &str);
-    void printData() const;
 };
 class Word_array {
 private:
-    char *data{};
+    char *Word{};
     std::size_t length{};
 public:
     Word_array() noexcept;
-    explicit Word_array(Word &word);
-    Word_array(const char *Word, std::size_t size);
+    explicit Word_array(Word_array &word);
+    Word_array(const char *Word_array, std::size_t size);
     std::strong_ordering operator<=>(const Word& other) const;
     bool startsWith(const char* prefix) const;
-    void toLower();
+    void toLower() const;
     [[nodiscard]]std::string getData() const;
     void setData(const std::string &str);
     void printData() const;
