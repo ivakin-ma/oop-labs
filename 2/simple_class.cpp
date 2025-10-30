@@ -19,25 +19,6 @@ Word::Word() noexcept {
     data = nullptr;
     length = 0;
 }
-std::istream& operator>>(std::istream& s, Word& word) {
-    std::string temp;
-    if (s >> temp) {
-        try {
-            word.setData(temp);
-        } catch (const std::invalid_argument& e) {
-            s.setstate(std::ios::failbit);
-        }
-    }
-    return s;
-}
-std::ostream& operator<<(std::ostream& s, const Word& word) {
-    if (!word.data) {
-        s.setstate(std::ios::failbit);
-        return s;
-    }
-    s << word.data;
-    return s;
-}
 Word::Word(const char *str) {
     if (!str) throw std::invalid_argument("Word(const char*): null pointer.\n");
     length = std::strlen(str);
@@ -49,7 +30,7 @@ Word::Word(const char *array, std::size_t size) {
     data = new char[length+1]{};
     strcpy(data, array);
 }
-Word::Word(const Word &word) : data(nullptr), length(word.length){
+Word::Word(const Word &word) : length(word.length), data(nullptr){
     if (word.data) {
         data = new char[length+1];
         std::strcpy(data, word.data);
@@ -71,7 +52,7 @@ std::string Word::getData() const {
     return data;
 }
 void Word::setData(const std::string &str) {
-    if (str.find(' ') != std::string::npos) {
+    if (str.find(' ')==1) {
         throw std::invalid_argument("Introduced string is not a word.");
     }
     try {
