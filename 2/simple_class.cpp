@@ -36,6 +36,9 @@ Word::Word(const Word &word) : length(word.length), data(nullptr){
         std::strcpy(data, word.data);
     }
 }
+Word::Word(Word &&word) {
+
+}
 Word::~Word() {
     delete[] data;
 }
