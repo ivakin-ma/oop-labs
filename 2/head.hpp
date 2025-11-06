@@ -29,9 +29,14 @@ private:
     std::size_t length{};
 public:
     Word_array() noexcept;
-    explicit Word_array(Word_array &word);
+    explicit Word_array(const Word_array &word_array);
+    Word_array& operator = (const Word_array &word_array);
+    Word_array(Word_array &&word_array);
+    Word_array& operator = (Word_array &&word_array);
+    explicit Word_array(const char *word);
     Word_array(const char *Word_array, std::size_t size);
-    std::strong_ordering operator<=>(const Word& other) const;
+    ~Word_array();
+    
     bool startsWith(const char* prefix) const;
     void toLower() const;
     [[nodiscard]]std::string getData() const;
