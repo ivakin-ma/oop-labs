@@ -25,22 +25,17 @@ public:
 };
 class Word_array {
 private:
-    char *Word{};
+    Word *array{};
     std::size_t length{};
 public:
     Word_array() noexcept;
-    explicit Word_array(const Word_array &word_array);
+    Word_array(const Word_array &word_array);
     Word_array& operator = (const Word_array &word_array);
+    Word_array& operator = (Word_array &&word_array) noexcept;
     Word_array(Word_array &&word_array);
     Word_array& operator = (Word_array &&word_array);
     explicit Word_array(const char *word);
     Word_array(const char *Word_array, std::size_t size);
     ~Word_array();
-    
-    bool startsWith(const char* prefix) const;
-    void toLower() const;
-    [[nodiscard]]std::string getData() const;
-    void setData(const std::string &str);
-    void printData() const;
 };
 #endif
