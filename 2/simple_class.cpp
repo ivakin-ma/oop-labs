@@ -66,7 +66,7 @@ bool Word::startsWith(const char* prefix) const {
     if (!prefix||!data) throw std::invalid_argument("Data (char *) || prefix: null pointer.\n");
     return std::string_view(data).find(prefix);
 }
-void Word::toLower() const{
+void Word::toLower(){
     if (!data) throw std::invalid_argument("Data (char *) || prefix: null pointer.\n");
     std::transform(data, data+std::strlen(data), data, [](unsigned char c){return std::tolower(c);});   // c = data[]
 }

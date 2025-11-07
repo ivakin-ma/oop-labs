@@ -20,7 +20,7 @@ public:
     friend std::ostream& operator<<(std::ostream& out, const Word &word);
     friend std::istream& operator>>(std::istream& in, Word &word);
     bool startsWith(const char* prefix) const;
-    void toLower() const;
+    void toLower();
     [[nodiscard]]std::string getData() const;
     void setData(const std::string &str);
 };
