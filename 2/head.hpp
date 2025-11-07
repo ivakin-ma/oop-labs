@@ -11,10 +11,10 @@ public:
     explicit Word(const char *str);
     Word(const char *array, std::size_t size);
     Word(const Word &word);
-    Word(Word &&word);
+    Word(Word &&word) noexcept;
     ~Word();
     Word& operator = (const Word &word);
-    Word& operator = (Word &&word);
+    Word& operator = (Word &&word) noexcept;
     std::strong_ordering operator<=>(const Word& other) const;
     friend std::ostream& operator<<(std::ostream& out, const Word &word);
     friend std::istream& operator>>(std::istream& in, Word &word);
@@ -32,10 +32,14 @@ public:
     Word_array(const Word_array &word_array);
     Word_array& operator = (const Word_array &word_array);
     Word_array& operator = (Word_array &&word_array) noexcept;
-    Word_array(Word_array &&word_array);
-    Word_array& operator = (Word_array &&word_array);
+    Word_array(Word_array &&word_array) noexcept;
     explicit Word_array(const char *word);
-    Word_array(const char *Word_array, std::size_t size);
+    Word_array(const char **word_array, std::size_t size);
     ~Word_array();
+    friend std::ostream& operator<<(std::ostream& out, const Word_array &word_array);
+    friend std::istream& operator>>(std::istream& in, Word_array &word_array);
+    Word_array &operator+=(const Word &word);
+    Word_array &operator+=(const Word_array &word_array);
+    friend std::size_t search_pos(const Word_array &word_array, Word *word);
 };
 #endif
