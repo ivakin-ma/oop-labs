@@ -88,7 +88,7 @@ Word_array& Word_array::create_set(const std::string &pref) const {
     Word_array ans;
     std::ranges::for_each(array, array + length, [pref_word, &ans](const Word &a) {
         Word temp(a);
-        a.toLower();
+        temp.toLower();
         if (temp == pref_word) {
             ans += a;
         }
