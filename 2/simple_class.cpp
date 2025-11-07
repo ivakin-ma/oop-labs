@@ -103,3 +103,7 @@ std::istream& operator>>(std::istream& in, Word &word) {
     }
     return in;
 }
+bool Word::operator == (const Word& other) const {
+    if (!data || !other.data) return false;
+    return std::strcmp(data, other.data) == 0;
+}

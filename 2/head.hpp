@@ -16,6 +16,7 @@ public:
     Word& operator = (const Word &word);
     Word& operator = (Word &&word) noexcept;
     std::strong_ordering operator<=>(const Word& other) const;
+    bool operator == (const Word& other) const;
     friend std::ostream& operator<<(std::ostream& out, const Word &word);
     friend std::istream& operator>>(std::istream& in, Word &word);
     bool startsWith(const char* prefix) const;
@@ -40,6 +41,9 @@ public:
     friend std::istream& operator>>(std::istream& in, Word_array &word_array);
     Word_array &operator+=(const Word &word);
     Word_array &operator+=(const Word_array &word_array);
-    friend std::size_t search_pos(const Word_array &word_array, Word *word);
+    friend std::size_t search_pos(const Word_array &word_array, Word &word);
+    const Word& operator [](std::size_t pos) const;
+    [[nodiscard]] Word_array &create_set(const std::string &pref) const;
+    void sort();
 };
 #endif

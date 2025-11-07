@@ -71,6 +71,30 @@ Word_array & Word_array::operator+=(const Word_array &word_array) {
     std::ranges::for_each(word_array.array, word_array.array + word_array.length, [this](const Word &a) {*this+=a;});
     return *this;
 }
-std::size_t search_pos(const Word_array &word_array, Word *word) {
-    auto it = std::ranges::find(word_array.array, array + length, target);
+std::size_t search_pos(const Word_array &word_array, Word &word) {
+    auto it = std::ranges::find(word_array.array, word_array.array + word_array.length, word);
+    if (it != word_array.array + word_array.length)
+        return std::distance(word_array.array, it);
+    else {
+        return -1;
+    }
+}
+const Word& Word_array::operator [](std::size_t pos) const {
+    return array[pos];
+}
+Word_array& Word_array::create_set(const std::string &pref) const {
+    Word pref_word(pref.c_str());
+    pref_word.toLower();
+    Word_array ans;
+    std::ranges::for_each(array, array + length, [pref_word, &ans](const Word &a) {
+        Word temp(a);
+        a.toLower();
+        if (temp == pref_word) {
+            ans += a;
+        }
+    });
+    return ans;
+}
+void Word_array::sort() {
+    std::sort(array, array + length);
 }
