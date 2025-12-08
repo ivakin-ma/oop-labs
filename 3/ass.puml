@@ -1,0 +1,256 @@
+@startuml
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+' =======================
+'         VIEW
+' =======================
+package "View" {
+  interface TaxView {
+    +showTable(rows: List<TaxRecordDTO>) : void
+    +showTaxpayer(info: String) : void
+    +showMessage(msg: String) : void
+    +showError(msg: String) : void
+
+    +requestDataForNewRecord() : NewRecordDTO
+    +requestKeyForSearch() : RecordKeyDTO
+    +requestKeyForDelete() : RecordKeyDTO
+    +requestCorrectionData() : CorrectionDTO
+    +requestCategoryForMaxTax() : TaxpayerType
+  }
+
+  class ConsoleTaxDialogView
+  TaxView <|.. ConsoleTaxDialogView
+}
+
+' =======================
+'       PRESENTER
+' =======================
+package "Presenter" {
+  interface TaxPresenter {
+    +addRecord() : void
+    +calculateTax() : void
+    +correctRecord() : void
+    +showTable() : void
+    +findRecord() : void
+    +deleteRecord() : void
+    +findMaxTaxpayerByCategory() : void
+  }
+
+  class TaxPresenterImpl
+  TaxPresenter <|.. TaxPresenterImpl
+
+  TaxPresenterImpl --> TaxView : uses
+}
+
+' =======================
+'         MODEL
+' =======================
+package "Model" {
+
+  enum TaxpayerType {
+    BUDGET
+    CONTRACT
+  }
+
+  class Payment {
+    -date: Date
+    -type: String
+    -amount: double
+    +getAmount() : double
+  }
+
+  interface Taxpayer {
+    +getTaxId() : long
+    +getType() : TaxpayerType
+    +getFullName() : String
+    +getWorkplace() : String
+    +getPosition() : String
+    +calcAnnualIncome() : double
+    +printInfo() : String
+  }
+
+  class BudgetWorker {
+    -taxId: long
+    -fullName: String
+    -workplace: String
+    -position: String
+    -payments: List<Payment>
+    +addPayment(p: Payment) : void
+  }
+
+  class ContractWorker {
+    -taxId: long
+    -contractNo: long
+    -fullName: String
+    -workplace: String
+    -position: String
+    -payments: List<Payment>
+    +getContractNo() : long
+    +addPaymentToContract(p: Payment) : void
+  }
+
+  Taxpayer <|.. BudgetWorker
+  Taxpayer <|.. ContractWorker
+
+  BudgetWorker "1" o-- "*" Payment
+  ContractWorker "1" o-- "*" Payment
+
+  class TaxRecord {
+    -taxId: long
+    -contractNo: long   ' для бюджетника = 0
+    -taxpayer: Taxpayer
+    +getKey() : RecordKey
+  }
+
+  class RecordKey {
+    -taxId: long
+    -contractNo: long
+    +equals(o: Object) : boolean
+    +hashCode() : int
+  }
+
+  TaxRecord *-- Taxpayer
+  TaxRecord --> RecordKey : creates
+
+  class TaxTableIterator {
+    -index: int
+    -data: List<TaxRecord>
+    +hasNext() : boolean
+    +next() : TaxRecord
+  }
+}
+
+' =======================
+'       REPOSITORY
+' =======================
+package "Repository" {
+  interface TaxTableRepository {
+    +insertSorted(r: TaxRecord) : void
+    +findByKey(key: RecordKey) : TaxRecord
+    +deleteByKey(key: RecordKey) : boolean
+    +getAll() : List<TaxRecord>
+    +iterator(type: TaxpayerType) : TaxTableIterator
+  }
+
+  class InMemoryTaxTableRepository {
+    -records: List<TaxRecord>
+  }
+
+  TaxTableRepository <|.. InMemoryTaxTableRepository
+  InMemoryTaxTableRepository o-- "many" TaxRecord
+}
+
+' =======================
+'         MAPPER
+' =======================
+package "Mapper" {
+  interface TaxpayerMapper {
+    +toModel(dto: NewRecordDTO) : Taxpayer
+  }
+
+  interface PaymentMapper {
+    +toModel(dto: PaymentDTO) : Payment
+  }
+
+  interface RecordMapper {
+    +toDTO(r: TaxRecord) : TaxRecordDTO
+    +toKey(dto: RecordKeyDTO) : RecordKey
+  }
+}
+
+' =======================
+'         SERVICE
+' =======================
+package "Service" {
+  interface TaxService {
+    +registerNewRecord(dto: NewRecordDTO) : void
+    +calcTaxByKey(key: RecordKey) : double     ' 13% за год со всех доходов записи
+    +correctRecord(dto: CorrectionDTO) : void
+    +findRecord(key: RecordKey) : TaxRecord
+    +deleteRecord(key: RecordKey) : boolean
+    +listAll() : List<TaxRecord>
+    +findMaxTaxpayer(type: TaxpayerType) : TaxRecord
+  }
+
+  class TaxServiceImpl {
+    -repo: TaxTableRepository
+  }
+
+  TaxService <|.. TaxServiceImpl
+
+  ' зависимости сервиса
+  TaxServiceImpl --> TaxTableRepository : uses
+  TaxServiceImpl ..> TaxTableIterator : uses
+
+  interface StorageService {
+    +load() : List<TaxRecord>
+    +save(records: List<TaxRecord>) : void
+  }
+
+  class FileStateStorageService
+  StorageService <|.. FileStateStorageService
+}
+
+' =======================
+'          DTO
+' =======================
+package "DTO" {
+  class PaymentDTO {
+    +date: Date
+    +type: String
+    +amount: double
+  }
+
+  class NewRecordDTO {
+    +taxId: long
+    +taxpayerType: TaxpayerType
+    +contractNo: long        ' для BUDGET игнор/0
+    +fullName: String
+    +workplace: String
+    +position: String
+    +payments: List<PaymentDTO>
+  }
+
+  class RecordKeyDTO {
+    +taxId: long
+    +contractNo: long
+  }
+
+  class CorrectionDTO {
+    +key: RecordKeyDTO
+    +newWorkplace: String
+    +newPosition: String
+    +addPayments: List<PaymentDTO>
+  }
+
+  class TaxRecordDTO {
+    +taxId: long
+    +contractNo: long
+    +taxpayerType: TaxpayerType
+    +fullName: String
+    +workplace: String
+    +position: String
+    +annualIncome: double
+  }
+}
+
+' =======================
+'  Wiring (like your sample)
+' =======================
+TaxPresenterImpl --> TaxService : calls
+
+TaxPresenterImpl ..> RecordMapper
+TaxPresenterImpl ..> TaxpayerMapper
+TaxPresenterImpl ..> PaymentMapper
+
+TaxServiceImpl ..> TaxpayerMapper
+TaxServiceImpl ..> PaymentMapper
+TaxServiceImpl ..> RecordMapper
+
+RecordMapper ..> Model.RecordKey
+TaxpayerMapper ..> Model.Taxpayer
+PaymentMapper ..> Model.Payment
+
+@enduml
