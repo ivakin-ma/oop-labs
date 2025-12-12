@@ -61,6 +61,7 @@ package "Model" {
     +getAmount() : double
   }
 
+  ' ---- level 1: top abstraction
   interface Taxpayer {
     +getTaxId() : long
     +getType() : TaxpayerType
@@ -71,44 +72,57 @@ package "Model" {
     +printInfo() : String
   }
 
-  class BudgetWorker {
-    -taxId: long
-    -fullName: String
-    -workplace: String
-    -position: String
-    -payments: List<Payment>
-    +addPayment(p: Payment) : void
+  ' ---- level 2 abstraction: data holder for common person/work fields
+  abstract class PersonInfo {
+    #fullName: String
+    #workplace: String
+    #position: String
+    +getFullName() : String
+    +getWorkplace() : String
+    +getPosition() : String
   }
 
-  class ContractWorker {
-    -taxId: long
+  ' ---- level 3 abstraction: common worker behavior + payments list
+  abstract class AbstractWorker extends PersonInfo {
+    #taxId: long
+    #payments: List<Payment>
+    +getTaxId() : long
+    +addPayment(p: Payment) : void
+    +calcAnnualIncome() : double
+  }
+
+  ' concrete workers
+  class BudgetWorker extends AbstractWorker {
+    +getType() : TaxpayerType
+    +printInfo() : String
+  }
+
+  class ContractWorker extends AbstractWorker {
     -contractNo: long
-    -fullName: String
-    -workplace: String
-    -position: String
-    -payments: List<Payment>
     +getContractNo() : long
+    +getType() : TaxpayerType
+    +printInfo() : String
     +addPaymentToContract(p: Payment) : void
   }
 
-  Taxpayer <|.. BudgetWorker
-  Taxpayer <|.. ContractWorker
+  Taxpayer <|.. AbstractWorker
+  AbstractWorker <|-- BudgetWorker
+  AbstractWorker <|-- ContractWorker
 
-  BudgetWorker "1" o-- "*" Payment
-  ContractWorker "1" o-- "*" Payment
-
-  class TaxRecord {
-    -taxId: long
-    -contractNo: long   ' для бюджетника = 0
-    -taxpayer: Taxpayer
-    +getKey() : RecordKey
-  }
+  AbstractWorker "1" o-- "*" Payment
 
   class RecordKey {
     -taxId: long
-    -contractNo: long
+    -contractNo: long   ' budget = 0
     +equals(o: Object) : boolean
     +hashCode() : int
+  }
+
+  class TaxRecord {
+    -taxId: long
+    -contractNo: long
+    -taxpayer: Taxpayer
+    +getKey() : RecordKey
   }
 
   TaxRecord *-- Taxpayer
@@ -126,6 +140,29 @@ package "Model" {
 '       REPOSITORY
 ' =======================
 package "Repository" {
+
+  ' CRUD contract
+  interface CrudRepository<T, K> {
+    +create(entity: T) : void
+    +read(key: K) : T
+    +update(entity: T) : void
+    +delete(key: K) : boolean
+  }
+
+  ' "просматриваемая таблица" — generic storage + show
+  class ViewableTable<T, K> {
+    -items: List<T>
+    +create(entity: T) : void
+    +read(key: K) : T
+    +update(entity: T) : void
+    +delete(key: K) : boolean
+    +getAll() : List<T>
+    +show() : String
+  }
+
+  CrudRepository <|.. ViewableTable
+
+  ' domain repo over the table
   interface TaxTableRepository {
     +insertSorted(r: TaxRecord) : void
     +findByKey(key: RecordKey) : TaxRecord
@@ -135,11 +172,11 @@ package "Repository" {
   }
 
   class InMemoryTaxTableRepository {
-    -records: List<TaxRecord>
+    -table: ViewableTable<TaxRecord, RecordKey>
   }
 
   TaxTableRepository <|.. InMemoryTaxTableRepository
-  InMemoryTaxTableRepository o-- "many" TaxRecord
+  InMemoryTaxTableRepository *-- ViewableTable
 }
 
 ' =======================
@@ -166,7 +203,7 @@ package "Mapper" {
 package "Service" {
   interface TaxService {
     +registerNewRecord(dto: NewRecordDTO) : void
-    +calcTaxByKey(key: RecordKey) : double     ' 13% за год со всех доходов записи
+    +calcTaxByKey(key: RecordKey) : double
     +correctRecord(dto: CorrectionDTO) : void
     +findRecord(key: RecordKey) : TaxRecord
     +deleteRecord(key: RecordKey) : boolean
@@ -180,9 +217,8 @@ package "Service" {
 
   TaxService <|.. TaxServiceImpl
 
-  ' зависимости сервиса
   TaxServiceImpl --> TaxTableRepository : uses
-  TaxServiceImpl ..> TaxTableIterator : uses
+  TaxServiceImpl ..> Model.TaxTableIterator : uses
 
   interface StorageService {
     +load() : List<TaxRecord>
@@ -206,7 +242,7 @@ package "DTO" {
   class NewRecordDTO {
     +taxId: long
     +taxpayerType: TaxpayerType
-    +contractNo: long        ' для BUDGET игнор/0
+    +contractNo: long
     +fullName: String
     +workplace: String
     +position: String
