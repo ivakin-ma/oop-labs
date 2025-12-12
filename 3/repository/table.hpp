@@ -1,7 +1,7 @@
 #ifndef WORDCLASS_TABLE_HPP
 #define WORDCLASS_TABLE_HPP
 #include <cstddef>
-#include <memory>
+#include <memory>   //a
 namespace repo {
     template <class T>
     class CrudTable {
