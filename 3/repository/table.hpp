@@ -1,13 +1,18 @@
 #ifndef WORDCLASS_TABLE_HPP
 #define WORDCLASS_TABLE_HPP
 #include <cstddef>
-#include <memory>   //a
+#include <memory>
 namespace repo {
     template <class T>
     class CrudTable {
     public:
         using value_type = T;
         using size_type  = std::size_t;
+    private:
+        size_type size_{0};
+        size_type capacity_{0};
+        std::unique_ptr<T[]> data_;
+    public:
         class Iterator {
             public:
                 using iterator_category = std::random_access_iterator_tag;
@@ -32,16 +37,22 @@ namespace repo {
                 friend difference_type operator-(const Iterator& a, const Iterator& b) {
                     return a.ptr_ - b.ptr_;
                 }
-                friend bool operator==(const Iterator& a, const Iterator& b) { return a.ptr_ == b.ptr_; }
-                friend bool operator!=(const Iterator& a, const Iterator& b) { return a.ptr_ != b.ptr_; }
-                friend bool operator<(const Iterator& a, const Iterator& b)  { return a.ptr_ <  b.ptr_; }
-                friend bool operator<=(const Iterator& a, const Iterator& b) { return a.ptr_ <= b.ptr_; }
-                friend bool operator>(const Iterator& a, const Iterator& b)  { return a.ptr_ >  b.ptr_; }
-                friend bool operator>=(const Iterator& a, const Iterator& b) { return a.ptr_ >= b.ptr_; }
-
+                friend std::strong_ordering operator<=>(const Iterator &a, const Iterator &b) {
+                    if (a.ptr_ < b.ptr_) {
+                        return std::strong_ordering::less;
+                    }else if (a.ptr_ > b.ptr_) {
+                        return std::strong_ordering::greater;
+                    }else{
+                        return std::strong_ordering::equal;
+                    }
+                }
+                friend bool operator == (const Iterator& a, const Iterator& b) {
+                    return a.ptr_ == b.ptr_;
+                }
             private:
                 pointer ptr_{nullptr};
             };
+
         explicit CrudTable(size_type initialCapacity = 8) : size_(0), capacity_(0), data_(nullptr) {
             if (initialCapacity == 0) {
                 capacity_ = 8;
@@ -90,10 +101,8 @@ namespace repo {
             for (size_type i = index + 1; i < size_; ++i) data_[i - 1] = std::move(data_[i]);
             --size_;
         }
-    private:
-        size_type size_{0};
-        size_type capacity_{0};
-        std::unique_ptr<T[]> data_;
     };
 }
+
+static_assert(std::random_access_iterator<repo::CrudTable<int>::Iterator>);
 #endif
