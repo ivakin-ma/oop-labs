@@ -53,7 +53,7 @@ namespace repo {
                 pointer ptr_{nullptr};
             };
 
-        explicit CrudTable(size_type initialCapacity = 8) : size_(0), capacity_(0), data_(nullptr) {
+        explicit CrudTable(const size_type initialCapacity = 8) : size_(0), capacity_(0), data_(nullptr) {
             if (initialCapacity == 0) {
                 capacity_ = 8;
             } else {
@@ -81,13 +81,36 @@ namespace repo {
             if (index >= size_) throw std::out_of_range("CrudTable::update: index out of range");
             data_[index] = std::move(value);
         }
-        void remove(size_type index){
+        void remove(const size_type index){
             if (index >= size_) throw std::out_of_range("CrudTable::remove: index out of range");
             erase_at_(index);
         }
         [[nodiscard]] size_type size() const noexcept { return size_; }
+        void shift_right_(const size_type index) {
+            if (index > size_)
+                throw std::out_of_range("CrudTable::shift_right_: index out of range");
+            ensure_capacity_(size_ + 1);
+            for (size_type i = size_; i > index; --i) {
+                data_[i] = std::move(data_[i - 1]);
+            }
+            ++size_;
+        }
+        void insert(size_type index, const T& value) {
+            if (index > size_)
+                throw std::out_of_range("CrudTable::insert: index out of range");
+
+            shift_right_(index);
+            data_[index] = value;
+        }
+        void insert(size_type index, T&& value) {
+            if (index > size_)
+                throw std::out_of_range("CrudTable::insert: index out of range");
+
+            shift_right_(index);
+            data_[index] = std::move(value);
+        }
     private:
-        void ensure_capacity_(size_type required) {
+        void ensure_capacity_(const size_type required) {
             if (required <= capacity_) return;
             size_type newCap = capacity_;
             if (newCap == 0) newCap = 8;
@@ -97,12 +120,11 @@ namespace repo {
             data_ = std::move(newData);
             capacity_ = newCap;
         }
-        void erase_at_(size_type index){
+        void erase_at_(const size_type index){
             for (size_type i = index + 1; i < size_; ++i) data_[i - 1] = std::move(data_[i]);
             --size_;
         }
     };
 }
-
 static_assert(std::random_access_iterator<repo::CrudTable<int>::Iterator>);
 #endif
