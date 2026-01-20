@@ -4,6 +4,7 @@
 #include "../entity/entity.hpp"
 #include <cmath>
 #include <stdexcept>
+#include <thread>
 /**
  * @brief Интерфейс сервисного слоя для работы с налоговыми данными.
  *
@@ -25,6 +26,7 @@ public:
     virtual void correctRecord(TaxKey key) = 0;
     [[nodiscard]]virtual const TaxKey*
         findMaxTaxpayer(TaxpayerType type) const = 0;
+    [[nodiscard]] virtual const TaxKey* findMaxTaxpayerMt(TaxpayerType type) const = 0;
 };
 class TaxServiceImpl final : public TaxService {
     InMemoryTaxTableRepository& repo_;
@@ -131,5 +133,55 @@ public:
         }
         return best;
     };
+    [[nodiscard]] const TaxKey* findMaxTaxpayerMt(const TaxpayerType type) const override {
+        const auto total = static_cast<std::size_t>(std::distance(repo_.getAll().begin(), repo_.getAll().end()));
+        if (total == 0) return nullptr;
+        unsigned int nThreads = std::thread::hardware_concurrency();
+        if (nThreads == 0) nThreads = 8;                 // fallback как на слайде/в примере
+        nThreads = static_cast<unsigned int>(std::min<std::size_t>(nThreads, total));
+        if (nThreads == 0) nThreads = 1;
+        struct LocalBest {
+            const TaxKey* key = nullptr;
+            unsigned long tax = 0;
+        };
+        std::vector<LocalBest> bests(nThreads);
+        std::vector<std::thread> threads;
+        threads.reserve(nThreads);
+        auto chunkBegin = repo_.getAll().begin();
+        const std::size_t baseChunk = total / nThreads;
+        const std::size_t rem = total % nThreads;
+        for (unsigned int i = 0; i < nThreads; ++i) {
+            const std::size_t thisChunk = baseChunk + (i < rem ? 1u : 0u);
+            auto chunkEnd = chunkBegin;
+            std::advance(chunkEnd, static_cast<std::ptrdiff_t>(thisChunk));
+            threads.emplace_back([&, i, chunkBegin, chunkEnd]() {
+                LocalBest local;
+                for (auto it = chunkBegin; it != chunkEnd; ++it) {
+                    const Taxpayer* t = it->getTaxpayer();
+                    if (!t) continue;
+                    if (t->getType() != type) continue;
+                    const auto tax = static_cast<unsigned long>(
+                        std::lround(static_cast<long double>(t->calcAnnualIncome()) * 0.13L)
+                    );
+                    if (tax > local.tax) {
+                        local.tax = tax;
+                        local.key = &(*it);   // адрес элемента (TaxKey) в контейнере
+                    }
+                }
+                bests[i] = local;
+            });
+            chunkBegin = chunkEnd;
+        }
+        for (auto& th : threads) th.join();
+        const TaxKey* best = nullptr;
+        unsigned long maxTax = 0;
+        for (const auto& b : bests) {
+            if (b.key && b.tax > maxTax) {
+                maxTax = b.tax;
+                best = b.key;
+            }
+        }
+        return best;
+    }
 };
 #endif
