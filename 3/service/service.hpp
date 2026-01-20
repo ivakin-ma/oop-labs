@@ -1,16 +1,29 @@
 #ifndef TAX_SERVICE_SERVICE_HPP
 #define TAX_SERVICE_SERVICE_HPP
-#include <memory>
 #include "../repository/repository.hpp"
 #include "../entity/entity.hpp"
+#include <cmath>
+#include <stdexcept>
+/**
+ * @brief Интерфейс сервисного слоя для работы с налоговыми данными.
+ *
+ * Класс TaxService определяет бизнес-логику приложения и инкапсулирует
+ * операции над записями налогоплательщиков:
+ * - регистрацию новых записей;
+ * - расчёт налога;
+ * - корректировку существующих записей;
+ * - поиск налогоплательщика с максимальным налогом по категории.
+ *
+ * Реализация сервиса не занимается вводом/выводом данных и не зависит
+ * от конкретного пользовательского интерфейса.
+ */
 class TaxService {
 public:
     virtual ~TaxService() = default;
-
     virtual void registerNewRecord(TaxKey key) = 0;
-    virtual unsigned long calcTaxByKey(const TaxKey& key) const = 0;
+    [[nodiscard]]virtual unsigned long calcTaxByKey(const TaxKey& key) const = 0;
     virtual void correctRecord(TaxKey key) = 0;
-    virtual const TaxKey*
+    [[nodiscard]]virtual const TaxKey*
         findMaxTaxpayer(TaxpayerType type) const = 0;
 };
 class TaxServiceImpl final : public TaxService {
@@ -18,31 +31,65 @@ class TaxServiceImpl final : public TaxService {
 public:
     explicit TaxServiceImpl(InMemoryTaxTableRepository& repo)
         : repo_(repo) {}
+    /**
+     * @brief Зарегистрировать новую запись налогоплательщика.
+     *
+     * Добавляет новую запись в хранилище.
+     * Реализация должна выполнять необходимую валидацию
+     * (например, проверку уникальности записи и корректности данных).
+     *
+     * @param key Ключ записи с данными налогоплательщика.
+     *
+     * @throws std::exception В случае ошибок валидации или при попытке
+     * добавления дублирующей записи.
+     */
     void registerNewRecord(TaxKey key) override {
         if (key.getTaxpayer()->getType() == TaxpayerType::Contract &&
             key.getTaxpayer()->getContractNum() == 0) {
             throw std::invalid_argument(
-                "ContractWorker requires non-zero contractNum"
+                "Для контрактника номер контракта не может быть равен нулю."
             );
             }
         if (repo_.search_el(key.getInn(), key.getTaxpayer()->getContractNum()) != nullptr) {
-            throw std::logic_error("Duplicate record: same INN and contract number already exists");
+            throw std::logic_error("Дублирующая запись: ИНН и номер контракта уже существуют.");
         }
         repo_.sorted_insert(std::move(key));
     }
-    unsigned long calcTaxByKey(const TaxKey& key) const override {
+    /**
+     * @brief Рассчитать налог для заданной записи.
+     *
+     * Метод находит соответствующую запись в хранилище и вычисляет
+     * величину налога на основе годового дохода налогоплательщика.
+     *
+     * @param key Ключ записи, для которой требуется рассчитать налог.
+     * @return Рассчитанная сумма налога.
+     *
+     * @throws std::exception Если запись не найдена или произошла ошибка расчёта.
+     */
+    [[nodiscard]]unsigned long calcTaxByKey(const TaxKey& key) const override {
         TaxKey* rec = repo_.search_el(
             key.getInn(),
             key.getTaxpayer()->getContractNum()
         );
         if (!rec) {
-            throw std::logic_error("Taxpayer not found");
+            throw std::logic_error("Налогоплательщик не найден.");
         }
         Taxpayer* t = rec->getTaxpayer();
-        unsigned long income = t->calcAnnualIncome();
-        unsigned long tax = income * 0.13;
+        long double income = t->calcAnnualIncome();
+        auto tax = static_cast<unsigned long>(std::lround(income * 0.13));
         return tax;
     }
+    /**
+     * @brief Скорректировать существующую запись налогоплательщика.
+     *
+     * Метод заменяет существующую запись новой версией,
+     * определяемой переданным ключом.
+     *
+     * @param key Ключ записи с обновлёнными данными.
+     *
+     * @throws std::exception Если запись для корректировки не найдена
+     * или произошла ошибка обработки данных.
+     */
     void correctRecord(TaxKey key) override {
         unsigned long con =
         (key.getTaxpayer()->getType() == TaxpayerType::Contract)
@@ -50,22 +97,33 @@ public:
             : 0;
         TaxKey* old = repo_.search_el(key.getInn(), con);
         if (!old) {
-            throw std::logic_error("Record not found for correction");
+            throw std::logic_error("Запись для корректировки не найдена.");
         }
         repo_.remove_el(key.getInn(), con);
         repo_.sorted_insert(std::move(key));
     };
-    const TaxKey*
+    /**
+     * @brief Найти налогоплательщика с максимальным налогом в заданной категории.
+     *
+     * Выполняет поиск записи с наибольшей суммой налога
+     * среди налогоплательщиков указанного типа.
+     *
+     * @param type Тип налогоплательщика (например, бюджетник или контрактник).
+     * @return Указатель на запись с максимальным налогом или nullptr,
+     * если налогоплательщики данной категории отсутствуют.
+     */
+    [[nodiscard]]const TaxKey*
         findMaxTaxpayer(const TaxpayerType type) const override {
         const TaxKey* best = nullptr;
         unsigned long maxTax = 0;
+        // NOLINTNEXTLINE(modernize-loop-convert)
         for (auto it = repo_.getAll().begin();
              it != repo_.getAll().end(); ++it)
         {
             const Taxpayer* t = it->getTaxpayer();
             if (!t) continue;
             if (t->getType() != type) continue;
-            unsigned long tax = t->calcAnnualIncome() * 0.13;
+            auto tax = static_cast<unsigned long>(std::lround(static_cast<long double>(t->calcAnnualIncome()) * 0.13));
             if (tax > maxTax) {
                 maxTax = tax;
                 best = &(*it);

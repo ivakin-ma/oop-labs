@@ -1,5 +1,5 @@
-#ifndef WORDCLASS_TABLE_HPP
-#define WORDCLASS_TABLE_HPP
+#ifndef TAX_SERVICE_TABLE_HPP
+#define TAX_SERVICE_TABLE_HPP
 #include <cstddef>
 #include <memory>
 namespace repo {

@@ -9,6 +9,9 @@ struct PaymentDTO {
     std::chrono::year_month_day date{};
     std::string note;
 };
+struct NewPayment {
+    std::vector<PaymentDTO> pay;
+};
 struct WorkerDTO {
     std::string fullName;
     std::string workplace;
@@ -24,5 +27,10 @@ struct TaxKeyDTO {
 struct SearchDTO {
     long inn_;
     unsigned long contractNum{};
+};
+struct InnWorkerTypesDTO {
+    bool budget;
+    bool cont;
+    unsigned long num{};
 };
 #endif
