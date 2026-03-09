@@ -1,0 +1,270 @@
+@startuml
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+' =======================
+'         VIEW
+' =======================
+package "View" {
+  interface TaxView {
+    +showTable(rows: List<TaxRecordDTO>) : void
+    +showTaxpayer(info: String) : void
+    +showMessage(msg: String) : void
+    +showError(msg: String) : void
+
+    +requestDataForNewRecord() : NewRecordDTO
+    +requestKeyForSearch() : RecordKeyDTO
+    +requestKeyForDelete() : RecordKeyDTO
+    +requestCorrectionData() : CorrectionDTO
+    +requestCategoryForMaxTax() : TaxpayerType
+  }
+
+  class ConsoleTaxDialogView
+  TaxView <|.. ConsoleTaxDialogView
+}
+
+' =======================
+'       PRESENTER
+' =======================
+package "Presenter" {
+  interface TaxPresenter {
+    +addRecord() : void
+    +calculateTax() : void
+    +correctRecord() : void
+    +showTable() : void
+    +findRecord() : void
+    +deleteRecord() : void
+    +findMaxTaxpayerByCategory() : void
+  }
+
+  class TaxPresenterImpl
+  TaxPresenter <|.. TaxPresenterImpl
+
+  TaxPresenterImpl --> TaxView : uses
+}
+
+' =======================
+'         MODEL
+'   (Синхронизировано с model.hpp)
+' =======================
+package "Model" {
+
+  enum TaxpayerType {
+    Contract
+    Budget
+  }
+
+  interface Taxpayer {
+    +getTaxId() : unsigned long
+    +getType() : TaxpayerType
+    +getFullName() : const std::string&
+    +getWorkplace() : const std::string&
+    +getPosition() : const std::string&
+    +calcAnnualIncome() : double
+    +printInfo() : void
+  }
+
+  class Payment {
+    -amount_: double
+    -date_: std::chrono::year_month_day
+    -type_: std::string
+
+    +Payment(amount: double, date: std::chrono::year_month_day, note: const std::string&)
+    +amount() : double
+    +date() : std::chrono::year_month_day
+    +note() : const std::string&
+    +set_note(note: const std::string&) : void
+  }
+
+  abstract class DefaultWorker {
+    #taxID: unsigned long
+    #full_name: std::string
+    #work_place: std::string
+    #position: std::string
+    #payments: std::vector<Payment>
+
+    +DefaultWorker(taxId: unsigned long, fullName: const std::string&, workplace: const std::string&, position: const std::string&)
+  }
+
+  class BudgetWorker {
+    +BudgetWorker(taxId: unsigned long, fullName: const std::string&, workplace: const std::string&, position: const std::string&)
+
+    +getTaxId() : unsigned long
+    +getType() : TaxpayerType
+    +getFullName() : const std::string&
+    +getWorkplace() : const std::string&
+    +getPosition() : const std::string&
+    +addPayment(p: Payment) : void
+    +calcAnnualIncome() : double
+    +printInfo() : void
+  }
+
+  class ContractWorker {
+    -contractNum: unsigned long
+
+    +ContractWorker(taxId: unsigned long, fullName: const std::string&, workplace: const std::string&, position: const std::string&, contract_num: unsigned long)
+
+    +getTaxId() : unsigned long
+    +getType() : TaxpayerType
+    +getFullName() : const std::string&
+    +getWorkplace() : const std::string&
+    +getPosition() : const std::string&
+    +addPayment(p: Payment) : void
+    +calcAnnualIncome() : double
+    +printInfo() : void
+    +getContractNum() : unsigned long
+  }
+
+  Taxpayer <|.. DefaultWorker
+  DefaultWorker <|-- BudgetWorker
+  DefaultWorker <|-- ContractWorker
+
+  DefaultWorker "1" o-- "*" Payment
+}
+
+' =======================
+'       REPOSITORY
+'   (Синхронизировано с repository.hpp)
+' =======================
+package "Repository" {
+
+  ' Ключ (tax_id, contract_num)
+  class TaxKey <<value>> {
+    +taxId: long
+    +contractNum: long
+  }
+
+  ' Минимальная форма таблицы (реальный интерфейс в table.hpp)
+  class "repo::CrudTable<T>" as CrudTableT {
+    +create(entity: T) : void
+    +begin() : iterator
+    +end() : iterator
+    +size() : std::size_t
+  }
+
+  class InMemoryTaxTableRepository {
+    -records_: CrudTableT  ' T = std::shared_ptr<Model::Taxpayer>
+
+    +insertSorted(entity: std::shared_ptr<Model::Taxpayer>) : void
+    +findByKey(key: TaxKey) : std::shared_ptr<Model::Taxpayer>
+    +deleteByKey(key: TaxKey) : bool
+    +getAll() : const CrudTableT&
+  }
+
+  InMemoryTaxTableRepository *-- CrudTableT
+  InMemoryTaxTableRepository ..> Model::Taxpayer
+  InMemoryTaxTableRepository ..> Model::ContractWorker
+  InMemoryTaxTableRepository ..> Model::BudgetWorker
+  InMemoryTaxTableRepository ..> TaxKey
+}
+
+' =======================
+'         MAPPER
+' =======================
+package "Mapper" {
+  interface TaxpayerMapper {
+    +toModel(dto: NewRecordDTO) : std::shared_ptr<Model::Taxpayer>
+  }
+
+  interface PaymentMapper {
+    +toModel(dto: PaymentDTO) : Model::Payment
+  }
+
+  interface RecordMapper {
+    +toDTO(entity: std::shared_ptr<Model::Taxpayer>) : TaxRecordDTO
+    +toKey(dto: RecordKeyDTO) : Repository::TaxKey
+  }
+}
+
+' =======================
+'         SERVICE
+' =======================
+package "Service" {
+  interface TaxService {
+    +registerNewRecord(dto: NewRecordDTO) : void
+    +calcTaxByKey(key: Repository::TaxKey) : double
+    +correctRecord(dto: CorrectionDTO) : void
+    +findRecord(key: Repository::TaxKey) : std::shared_ptr<Model::Taxpayer>
+    +deleteRecord(key: Repository::TaxKey) : bool
+    +listAll() : List<std::shared_ptr<Model::Taxpayer>>
+    +findMaxTaxpayer(type: Model::TaxpayerType) : std::shared_ptr<Model::Taxpayer>
+  }
+
+  class TaxServiceImpl {
+    -repo: Repository::InMemoryTaxTableRepository
+  }
+
+  TaxService <|.. TaxServiceImpl
+  TaxServiceImpl --> Repository::InMemoryTaxTableRepository : uses
+
+  interface StorageService {
+    +load() : List<std::shared_ptr<Model::Taxpayer>>
+    +save(records: List<std::shared_ptr<Model::Taxpayer>>) : void
+  }
+
+  class FileStateStorageService
+  StorageService <|.. FileStateStorageService
+}
+
+' =======================
+'          DTO
+' =======================
+package "DTO" {
+  class PaymentDTO {
+    +date: Date
+    +type: String
+    +amount: double
+  }
+
+  class NewRecordDTO {
+    +taxId: long
+    +taxpayerType: Model::TaxpayerType
+    +contractNo: long
+    +fullName: String
+    +workplace: String
+    +position: String
+    +payments: List<PaymentDTO>
+  }
+
+  class RecordKeyDTO {
+    +taxId: long
+    +contractNo: long
+  }
+
+  class CorrectionDTO {
+    +key: RecordKeyDTO
+    +newWorkplace: String
+    +newPosition: String
+    +addPayments: List<PaymentDTO>
+  }
+
+  class TaxRecordDTO {
+    +taxId: long
+    +contractNo: long
+    +taxpayerType: Model::TaxpayerType
+    +fullName: String
+    +workplace: String
+    +position: String
+    +annualIncome: double
+  }
+}
+
+' =======================
+'  Wiring (как в исходнике)
+' =======================
+TaxPresenterImpl --> TaxService : calls
+
+TaxPresenterImpl ..> RecordMapper
+TaxPresenterImpl ..> TaxpayerMapper
+TaxPresenterImpl ..> PaymentMapper
+
+TaxServiceImpl ..> TaxpayerMapper
+TaxServiceImpl ..> PaymentMapper
+TaxServiceImpl ..> RecordMapper
+
+RecordMapper ..> Repository::TaxKey
+TaxpayerMapper ..> Model::Taxpayer
+PaymentMapper ..> Model::Payment
+
+@enduml
